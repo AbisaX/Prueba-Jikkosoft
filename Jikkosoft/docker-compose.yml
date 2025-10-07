@@ -1,0 +1,56 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    container_name: biblioteca_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: biblioteca_db
+      POSTGRES_USER: usuario_biblioteca
+      POSTGRES_PASSWORD: clave_biblioteca
+    ports:
+      - "5432:5432"      # expone el puerto para usarlo también desde tu IDE si quieres
+    volumes:
+      - pgdata_biblioteca:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U usuario_biblioteca -d biblioteca_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Opcional – útil para ver tablas/datos
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: biblioteca_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Opcional – si quieres correr la app en contenedor también
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: biblioteca_app
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/biblioteca_db
+      SPRING_DATASOURCE_USERNAME: usuario_biblioteca
+      SPRING_DATASOURCE_PASSWORD: clave_biblioteca
+      # (Opcional) nivel de logs:
+      LOGGING_LEVEL_COM_BIBLIOTECA: DEBUG
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata_biblioteca:
